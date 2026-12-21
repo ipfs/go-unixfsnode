@@ -132,5 +132,12 @@ func isValueLink(pbLink dagpb.PBLink, maxPadLen int) (bool, error) {
 }
 
 func MatchKey(pbLink dagpb.PBLink, key string, maxPadLen int) bool {
-	return pbLink.FieldName().Must().String()[maxPadLen:] == key
+	if !pbLink.FieldName().Exists() || maxPadLen < 0 {
+		return false
+	}
+	name := pbLink.FieldName().Must().String()
+	if len(name) < maxPadLen {
+		return false
+	}
+	return name[maxPadLen:] == key
 }
