@@ -4,6 +4,10 @@ package hamt
 
 import (
 	"testing"
+
+	"github.com/ipfs/go-cid"
+	dagpb "github.com/ipld/go-codec-dagpb"
+	cidlink "github.com/ipld/go-ipld-prime/linking/cid"
 )
 
 func TestHashBitsEvenSizes(t *testing.T) {
@@ -62,5 +66,36 @@ func TestHashBitsUneven(t *testing.T) {
 
 	if v, _ := hb.Next(15); v != 20269 {
 		t.Fatalf("expected 20269, but got %b (%d)", v, v)
+	}
+}
+
+func TestMatchKeyInvalidLinkName(t *testing.T) {
+	c, err := cid.Decode("bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Link without Name field
+	b1 := dagpb.Type.PBLink.NewBuilder()
+	m1, _ := b1.BeginMap(1)
+	_ = m1.AssembleKey().AssignString("Hash")
+	_ = m1.AssembleValue().AssignLink(cidlink.Link{Cid: c})
+	_ = m1.Finish()
+	noNameLink := b1.Build().(dagpb.PBLink)
+	if MatchKey(noNameLink, "foo", 2) {
+		t.Fatalf("expected false for link without Name")
+	}
+
+	// Link with Name shorter than maxPadLen
+	b2 := dagpb.Type.PBLink.NewBuilder()
+	m2, _ := b2.BeginMap(2)
+	_ = m2.AssembleKey().AssignString("Hash")
+	_ = m2.AssembleValue().AssignLink(cidlink.Link{Cid: c})
+	_ = m2.AssembleKey().AssignString("Name")
+	_ = m2.AssembleValue().AssignString("A")
+	_ = m2.Finish()
+	shortNameLink := b2.Build().(dagpb.PBLink)
+	if MatchKey(shortNameLink, "foo", 2) {
+		t.Fatalf("expected false for link with Name shorter than maxPadLen")
 	}
 }
